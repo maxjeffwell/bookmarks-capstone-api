@@ -78,3 +78,6 @@ pids/
 
 # Serena MCP server tool state (per-developer; not shared)
 .serena/
+
+# Firebase Admin SDK service-account keys: never commit, whatever the rules above become
+*-firebase-adminsdk-*.json
