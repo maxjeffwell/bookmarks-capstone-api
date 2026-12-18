@@ -26,6 +26,9 @@ const axios = require('axios');
 const { Pool } = require('pg');
 const net = require('net');
 const cheerio = require('cheerio');
+// SECURITY: every user-supplied URL must pass through lib/urlGuard (blockedReason /
+// guardPage / guardedAgents) before anything here fetches or opens it. These functions
+// run with a service account; an unguarded fetch can leak its token (incident 2026-12-15).
 const { blockedReason, guardPage, isPrivateAddress, guardedAgents } = require('./lib/urlGuard');
 const puppeteer = require('puppeteer-core');
 const chromium = require('@sparticuz/chromium');
