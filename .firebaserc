@@ -6,7 +6,7 @@
   "etags": {
     "marmoset-c2870": {
       "extensionInstances": {
-        "firestore-algolia-search": "b4310deb727b5e96bd596a0e69712c52a0af2afaab1f608c758724284da76d39"
+        "firestore-algolia-search": "35137ff1a0b463db89d89b965d5b6cb79f62a97f8de0771a471584a7e4abd500"
       }
     }
   }

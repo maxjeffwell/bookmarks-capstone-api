@@ -24,7 +24,9 @@ const { createTiming } = require('./lib/timing');
 const { createCloudflareClient } = require('./lib/cloudflare');
 const axios = require('axios');
 const { Pool } = require('pg');
+const net = require('net');
 const cheerio = require('cheerio');
+const { blockedReason, guardPage, isPrivateAddress } = require('./lib/urlGuard');
 const puppeteer = require('puppeteer-core');
 const chromium = require('@sparticuz/chromium');
 const language = require('@google-cloud/language');
@@ -46,6 +48,10 @@ const languageClient = new language.LanguageServiceClient();
  * @param {object} timing - Optional timing tracker
  */
 async function fetchUrlMetadata(url, cache = null, timing = null) {
+  const blocked = await blockedReason(url);
+  if (blocked) {
+    throw new Error(`URL not allowed: ${blocked}`);
+  }
   // Check cache first
   if (cache) {
     const cacheKey = CACHE_KEYS.metadata(url);
@@ -76,7 +82,15 @@ async function fetchUrlMetadata(url, cache = null, timing = null) {
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9'
       },
-      maxRedirects: 5
+      maxRedirects: 5,
+      // Re-check every redirect hop: a public URL must not bounce to an internal one.
+      beforeRedirect: (options) => {
+        const host = String(options.hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
+        const internalName = host === 'localhost' || host === 'metadata' || host.endsWith('.internal');
+        if (internalName || (net.isIP(host) && isPrivateAddress(host))) {
+          throw new Error('Redirect to an internal address is not allowed');
+        }
+      }
     });
 
     if (timing) {
@@ -556,6 +570,9 @@ const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
  * @param {import('puppeteer-core').Page} page - Puppeteer page instance
  */
 async function configurePageForStealth(page) {
+  // SSRF guard first: every request this page makes (navigation, redirects,
+  // sub-resources, script fetches) is refused unless it targets a public host.
+  await guardPage(page);
   // Set realistic user agent
   await page.setUserAgent(
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -593,6 +610,10 @@ async function configurePageForStealth(page) {
  * @returns {Promise<boolean>} - Whether navigation succeeded
  */
 async function navigateWithFallback(page, url) {
+  const blocked = await blockedReason(url);
+  if (blocked) {
+    throw new Error(`URL not allowed: ${blocked}`);
+  }
   const strategies = [
     { waitUntil: 'networkidle2', timeout: 20000 },
     { waitUntil: 'domcontentloaded', timeout: 15000 },
@@ -693,8 +714,6 @@ exports.captureScreenshot = onDocumentCreated({
     browser = await puppeteer.launch({
       args: [
         ...chromium.args,
-        '--disable-web-security',
-        '--disable-features=IsolateOrigins,site-per-process',
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
@@ -918,8 +937,6 @@ exports.retryScreenshot = onCall({
     browser = await puppeteer.launch({
       args: [
         ...chromium.args,
-        '--disable-web-security',
-        '--disable-features=IsolateOrigins,site-per-process',
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
@@ -1321,8 +1338,6 @@ exports.retryAll = onCall({
     browser = await puppeteer.launch({
       args: [
         ...chromium.args,
-        '--disable-web-security',
-        '--disable-features=IsolateOrigins,site-per-process',
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
