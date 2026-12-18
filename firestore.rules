@@ -36,7 +36,12 @@ service cloud.firestore {
 
       // Users can only access their own bookmarks
       match /bookmarks/{bookmarkId} {
-        allow read, write: if isOwner(userId);
+        allow read, delete: if isOwner(userId);
+        // The `userId` field feeds the search index, and search keys are locked to it.
+        // It must match the owner in the path, or a user could label a bookmark with someone
+        // else's id and have it appear in that person's search results.
+        allow create, update: if isOwner(userId)
+          && (!('userId' in request.resource.data) || request.resource.data.userId == userId);
       }
     }
 
