@@ -74,6 +74,18 @@ async function blockedReason(urlString) {
  * @param {import('puppeteer-core').Page} page
  */
 async function guardPage(page) {
+  // The guard is per page, so nothing else may exist: close any popup or extra
+  // tab the page opens, and keep service workers out of the request path.
+  const browser = page.browser();
+  browser.on('targetcreated', async (target) => {
+    try {
+      if (target.type() === 'page') {
+        const other = await target.page();
+        if (other && other !== page) await other.close();
+      }
+    } catch { /* target already gone */ }
+  });
+  await page.setBypassServiceWorker(true);
   await page.setRequestInterception(true);
   page.on('request', async (request) => {
     try {
@@ -92,4 +104,36 @@ async function guardPage(page) {
   });
 }
 
-module.exports = { blockedReason, guardPage, isPrivateAddress };
+/**
+ * DNS lookup for http/https agents that refuses private or internal results.
+ * It runs at connection time for every hop (including redirects), so the address
+ * that was checked is the address that is connected to (no rebinding window).
+ */
+function guardedLookup(hostname, options, callback) {
+  if (typeof options === 'function') {
+    callback = options;
+    options = {};
+  }
+  const name = String(hostname).replace(/\.$/, '').toLowerCase();
+  if (BLOCKED_HOSTNAMES.has(name) || name.endsWith('.internal') || name.endsWith('.localhost')) {
+    return callback(new Error(`Blocked internal host: ${name}`));
+  }
+  require('dns').lookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (err) return callback(err);
+    const list = Array.isArray(addresses) ? addresses : [{ address: addresses, family: net.isIPv6(addresses) ? 6 : 4 }];
+    if (!list.length || list.some((a) => isPrivateAddress(a.address))) {
+      return callback(new Error(`Blocked: ${name} resolves to a private or internal address`));
+    }
+    if (options && options.all) return callback(null, list);
+    return callback(null, list[0].address, list[0].family);
+  });
+}
+
+const http = require('http');
+const https = require('https');
+const guardedAgents = {
+  httpAgent: new http.Agent({ lookup: guardedLookup }),
+  httpsAgent: new https.Agent({ lookup: guardedLookup }),
+};
+
+module.exports = { blockedReason, guardPage, isPrivateAddress, guardedLookup, guardedAgents };

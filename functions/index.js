@@ -26,7 +26,7 @@ const axios = require('axios');
 const { Pool } = require('pg');
 const net = require('net');
 const cheerio = require('cheerio');
-const { blockedReason, guardPage, isPrivateAddress } = require('./lib/urlGuard');
+const { blockedReason, guardPage, isPrivateAddress, guardedAgents } = require('./lib/urlGuard');
 const puppeteer = require('puppeteer-core');
 const chromium = require('@sparticuz/chromium');
 const language = require('@google-cloud/language');
@@ -83,7 +83,10 @@ async function fetchUrlMetadata(url, cache = null, timing = null) {
         'Accept-Language': 'en-US,en;q=0.9'
       },
       maxRedirects: 5,
-      // Re-check every redirect hop: a public URL must not bounce to an internal one.
+      // Connection-time check for every hop: names are resolved by guardedLookup,
+      // which refuses private/internal addresses (covers redirects and DNS rebinding).
+      ...guardedAgents,
+      // IP-literal redirect targets never go through DNS, so check those here.
       beforeRedirect: (options) => {
         const host = String(options.hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
         const internalName = host === 'localhost' || host === 'metadata' || host.endsWith('.internal');
@@ -714,6 +717,8 @@ exports.captureScreenshot = onDocumentCreated({
     browser = await puppeteer.launch({
       args: [
         ...chromium.args,
+        // The metadata server must never resolve inside this browser.
+        '--host-resolver-rules=MAP metadata.google.internal ~NOTFOUND, MAP metadata ~NOTFOUND',
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
@@ -937,6 +942,8 @@ exports.retryScreenshot = onCall({
     browser = await puppeteer.launch({
       args: [
         ...chromium.args,
+        // The metadata server must never resolve inside this browser.
+        '--host-resolver-rules=MAP metadata.google.internal ~NOTFOUND, MAP metadata ~NOTFOUND',
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
@@ -1338,6 +1345,8 @@ exports.retryAll = onCall({
     browser = await puppeteer.launch({
       args: [
         ...chromium.args,
+        // The metadata server must never resolve inside this browser.
+        '--host-resolver-rules=MAP metadata.google.internal ~NOTFOUND, MAP metadata ~NOTFOUND',
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
