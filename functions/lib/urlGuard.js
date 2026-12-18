@@ -86,6 +86,14 @@ async function guardPage(page) {
     } catch { /* target already gone */ }
   });
   await page.setBypassServiceWorker(true);
+  // Stop popups before they exist: closing one after the fact leaves a short
+  // window in which it could send a request this page-level guard never sees.
+  await page.evaluateOnNewDocument(() => {
+    const deny = () => null;
+    try {
+      Object.defineProperty(window, 'open', { value: deny, writable: false, configurable: false });
+    } catch { /* already locked */ }
+  });
   await page.setRequestInterception(true);
   page.on('request', async (request) => {
     try {
