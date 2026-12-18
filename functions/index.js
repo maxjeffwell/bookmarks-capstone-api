@@ -17,6 +17,8 @@ const upstashRedisUrl = defineSecret('UPSTASH_REDIS_REST_URL');
 const upstashRedisToken = defineSecret('UPSTASH_REDIS_REST_TOKEN');
 const cloudflareZoneId = defineSecret('CLOUDFLARE_ZONE_ID');
 const cloudflareApiToken = defineSecret('CLOUDFLARE_API_TOKEN');
+// Secret search-only Algolia key: parent of the per-user keys handed out by getSearchKey.
+const algoliaSearchParentKey = defineSecret('ALGOLIA_SEARCH_PARENT_KEY');
 
 // Import caching, timing, and Cloudflare utilities
 const { createCacheClient, CACHE_KEYS, TTL } = require('./lib/cache');
@@ -30,6 +32,7 @@ const cheerio = require('cheerio');
 // guardPage / guardedAgents) before anything here fetches or opens it. These functions
 // run with a service account; an unguarded fetch can leak its token (incident 2026-12-15).
 const { blockedReason, guardPage, isPrivateAddress, guardedAgents } = require('./lib/urlGuard');
+const { userSearchKey } = require('./lib/searchKey');
 const puppeteer = require('puppeteer-core');
 const chromium = require('@sparticuz/chromium');
 const language = require('@google-cloud/language');
@@ -395,6 +398,31 @@ exports.fetchBookmarkMetadata = onDocumentCreated({
  * Cloud Function: Share collection with user
  * Callable function to add collaborators to a collection
  */
+/**
+ * Cloud Function: per-user search key
+ * Returns a short-lived Algolia key that can only search the caller's own bookmarks.
+ * The browser never receives a key that can read the whole index.
+ */
+exports.getSearchKey = onCall({
+  secrets: [algoliaSearchParentKey],
+  memory: '256MiB', // loading this file alone needs ~131 MiB (shared with the browser/db functions)
+  timeoutSeconds: 10
+}, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'User must be authenticated to search');
+  }
+  try {
+    return userSearchKey({
+      parentKey: algoliaSearchParentKey.value(),
+      uid: request.auth.uid,
+      indexName: process.env.ALGOLIA_INDEX_NAME || 'bookmarks'
+    });
+  } catch (error) {
+    console.error('getSearchKey failed:', error.message);
+    throw new HttpsError('internal', 'Search is temporarily unavailable');
+  }
+});
+
 exports.shareCollection = onCall(async (request) => {
   // Verify authentication
   if (!request.auth) {

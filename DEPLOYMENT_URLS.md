@@ -63,7 +63,6 @@ cd /path/to/bookmarks-capstone-api
 docker build \
   --build-arg VITE_APP_URL=https://your-nas-url.local \
   --build-arg VITE_ALGOLIA_APP_ID=8DX5VDLLK6 \
-  --build-arg VITE_ALGOLIA_SEARCH_API_KEY=99bc143df6b1747e1184e42c9c8fb925 \
   --build-arg VITE_ALGOLIA_INDEX_NAME=bookmarks \
   --target production \
   -t firebook:nas \
@@ -93,7 +92,6 @@ services:
       args:
         VITE_APP_URL: "https://your-nas-url.local"
         VITE_ALGOLIA_APP_ID: "8DX5VDLLK6"
-        VITE_ALGOLIA_SEARCH_API_KEY: "99bc143df6b1747e1184e42c9c8fb925"
         VITE_ALGOLIA_INDEX_NAME: "bookmarks"
     ports:
       - "80:80"
@@ -116,7 +114,6 @@ cd /path/to/bookmarks-capstone-api
 
 # Algolia configuration (already set)
 gh secret set VITE_ALGOLIA_APP_ID --body "8DX5VDLLK6"
-gh secret set VITE_ALGOLIA_SEARCH_API_KEY --body "99bc143df6b1747e1184e42c9c8fb925"
 gh secret set VITE_ALGOLIA_INDEX_NAME --body "bookmarks"
 ```
 

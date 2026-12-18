@@ -165,7 +165,6 @@ Create `.env.local` with:
 
 ```env
 VITE_ALGOLIA_APP_ID=your-app-id
-VITE_ALGOLIA_SEARCH_API_KEY=your-search-only-api-key
 VITE_ALGOLIA_INDEX_NAME=bookmarks
 ```
 

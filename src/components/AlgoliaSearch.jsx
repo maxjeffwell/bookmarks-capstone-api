@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { InstantSearch, SearchBox, Hits, Configure, Stats } from 'react-instantsearch';
-import { searchClient, indexName, isAlgoliaConfigured } from '../services/algolia';
+import { createUserSearchClient, indexName, isAlgoliaConfigured } from '../services/algolia';
 import { useAuth } from '../context/AuthContext';
 import BookmarkCard from './BookmarkCard';
 
@@ -31,6 +31,8 @@ function Hit({ hit, onDelete, onApplyTag, onEdit }) {
 
 function AlgoliaSearch({ onDelete, onApplyTag, onEdit, onClose }) {
   const { user } = useAuth();
+  // One client per signed-in user; it fetches that user's own short-lived search key.
+  const searchClient = useMemo(() => createUserSearchClient(user?.uid), [user?.uid]);
 
   if (!isAlgoliaConfigured()) {
     return (
@@ -40,10 +42,10 @@ function AlgoliaSearch({ onDelete, onApplyTag, onEdit, onClose }) {
           <div>
             <h3 className="font-bold text-gray-900 mb-2">Algolia Search Not Configured</h3>
             <p className="text-sm text-gray-700 mb-2">
-              To enable instant search, add your Algolia Search-Only API Key to <code className="bg-gray-200 px-1 rounded">.env.local</code>:
+              To enable instant search, set the Algolia application and index in <code className="bg-gray-200 px-1 rounded">.env.local</code> (the search key itself is issued per user by the backend):
             </p>
             <pre className="bg-gray-100 p-2 rounded text-xs overflow-x-auto">
-              VITE_ALGOLIA_SEARCH_API_KEY=your-search-only-api-key
+              VITE_ALGOLIA_APP_ID=your-app-id{'\n'}VITE_ALGOLIA_INDEX_NAME=bookmarks
             </pre>
             <p className="text-xs text-gray-600 mt-2">
               Get your API key from: <a href="https://console.firebase.google.com" target="_blank" rel="noopener noreferrer" className="text-firebase-blue hover:underline">Firebase Console</a> → Extensions → Algolia Search

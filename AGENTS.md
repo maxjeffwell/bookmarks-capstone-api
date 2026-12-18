@@ -192,7 +192,6 @@
   - Use `.env.local` for Algolia API keys
   - Required variables:
     - `VITE_ALGOLIA_APP_ID`
-    - `VITE_ALGOLIA_SEARCH_API_KEY`
     - `VITE_ALGOLIA_INDEX_NAME`
   - Firebase credentials in `src/services/firebase.js` (replace with your project credentials)
 
@@ -922,7 +921,6 @@ Create `.env.local` with:
 
 ```env
 VITE_ALGOLIA_APP_ID=your-app-id
-VITE_ALGOLIA_SEARCH_API_KEY=your-search-only-api-key
 VITE_ALGOLIA_INDEX_NAME=bookmarks
 ```
 

@@ -41,9 +41,6 @@ jobs:
           echo "DOCKERHUB_TOKEN=$dockerhub_token_value" >> $GITHUB_ENV
           echo "VITE_APP_URL=$(doppler secrets get VITE_APP_URL --plain)" >> $GITHUB_ENV
           echo "VITE_ALGOLIA_APP_ID=$(doppler secrets get VITE_ALGOLIA_APP_ID --plain)" >> $GITHUB_ENV
-          vite_algolia_search_api_key_value=$(doppler secrets get VITE_ALGOLIA_SEARCH_API_KEY --plain)
-          echo "::add-mask::$vite_algolia_search_api_key_value"
-          echo "VITE_ALGOLIA_SEARCH_API_KEY=$vite_algolia_search_api_key_value" >> $GITHUB_ENV
           echo "VITE_ALGOLIA_INDEX_NAME=$(doppler secrets get VITE_ALGOLIA_INDEX_NAME --plain)" >> $GITHUB_ENV
 
       - name: Set up QEMU
@@ -92,7 +89,6 @@ jobs:
           build-args: |
             VITE_APP_URL=${{ env.VITE_APP_URL }}
             VITE_ALGOLIA_APP_ID=${{ env.VITE_ALGOLIA_APP_ID }}
-            VITE_ALGOLIA_SEARCH_API_KEY=${{ env.VITE_ALGOLIA_SEARCH_API_KEY }}
             VITE_ALGOLIA_INDEX_NAME=${{ env.VITE_ALGOLIA_INDEX_NAME }}
 
       - name: Run Trivy security scanner

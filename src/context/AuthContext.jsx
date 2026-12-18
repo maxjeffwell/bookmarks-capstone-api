@@ -8,6 +8,7 @@ import {
   sendPasswordResetEmail as firebaseSendPasswordReset
 } from 'firebase/auth';
 import { auth, googleProvider } from '../services/firebase';
+import { clearSearchKey } from '../services/algolia';
 
 const AuthContext = createContext({});
 
@@ -72,6 +73,7 @@ export const AuthProvider = ({ children }) => {
   const signOut = async () => {
     try {
       setError(null);
+      clearSearchKey(); // the next user must never reuse this user's search key
       await firebaseSignOut(auth);
     } catch (error) {
       setError(error.message);
